@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Secourir Maintenant</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin:0; padding:0; background:#f0f2f5; }
+header { background: darkred; color:white; text-align:center; padding:20px; position: sticky; top:0; z-index:1000; }
+h1 { margin:0; font-size:2em; }
+.top-buttons { display:flex; flex-wrap: wrap; justify-content:center; gap:10px; margin:10px 0; }
+button, a.call { background:red; color:white; padding:12px 20px; border-radius:8px; font-size:18px; text-decoration:none; cursor:pointer; border:none; }
+.container { display:flex; flex-wrap:wrap; justify-content:space-around; padding:10px; }
+.section { background:white; border-radius:10px; padding:15px; margin:10px; flex:1 1 45%; box-shadow:0 4px 8px rgba(0,0,0,0.1); }
+.section h2 { color:red; margin-bottom:10px; }
+.attention { background:#ffe6e6; padding:10px; border-left:5px solid red; margin:10px 0; font-weight:bold; }
+.urgence { background:black; color:white; padding:10px; border-radius:5px; margin-top:10px; }
+#map { width:100%; height:500px; border-radius:10px; margin:20px 0; }
+@media(max-width:900px){ .section{flex:1 1 100%;} }
+</style>
+</head>
+<body>
+
+<header>
+<h1>🆘 Secourir Maintenant</h1>
+<div class="top-buttons">
+<a class="call" href="tel:112">📞 Appeler le 112</a>
+<button onclick="showDEA()">💚 Carte DEA</button>
+<button onclick="findNearestDEA()">📍 DEA le plus proche</button>
+<button onclick="enableAddDEA()">➕ Ajouter un DEA manquant</button>
+</div>
+</header>
+
+<div class="container">
+
+<div class="section">
+<h2>RCP ADULTE</h2>
+1. Stimuler la victime<br>
+2. Vérifier respiration (VES) 10s<br>
+3. Appeler 112 (haut-parleur)<br>
+4. RCP : 30 compressions / 2 insufflations<br>
+Si la victime respire mais reste inconsciente → PLS<br>
+<div class="attention">🚫 Ne jamais donner à boire ou à manger</div>
+<div class="urgence">MODE URGENCE : Stimuler → VES 10s → 112 → 30/2 → Respire = PLS</div>
+</div>
+
+<div class="section">
+<h2>RCP ENFANT & NOURRISSON</h2>
+Stimuler → VES 10s → 112<br>
+Enfant : 30/2 | Nourrisson : 5 insufflations puis 30/2<br>
+Si respire mais inconscient → PLS adaptée
+<div class="attention">🚫 Ne jamais donner à boire ou à manger</div>
+<div class="urgence">MODE URGENCE : Stimuler → VES 10s → 112 → 30/2 → Bébé 5 insufflations → 30/2 → PLS</div>
+</div>
+
+<div class="section">
+<h2>MALAISE</h2>
+Stimuler → VES → Si respire → PLS → 112 → Surveiller toutes les minutes
+<div class="attention">🚫 Ne jamais donner à boire ou à manger</div>
+<div class="urgence">MODE URGENCE : Stimuler → VES → PLS → 112</div>
+</div>
+
+<div class="section">
+<h2>HÉMORRAGIE</h2>
+Se protéger → Comprimer plaie → 112 → Rassurer<br>
+Corps étranger présent : ne pas enlever
+<div class="attention">🚫 Pas de garrot / 🚫 Ne jamais donner à boire ou à manger</div>
+<div class="urgence">MODE URGENCE : Protéger → Comprimer → 112 → Rassurer</div>
+</div>
+
+<div class="section">
+<h2>BRÛLURE</h2>
+Règle 3x20 : 20 min / 20 cm / 20°C<br>
+Couvrir avec tissu propre humide<br>
+Consulter ou appeler 112 si nécessaire
+<div class="attention">🚫 Pas de crème / 🚫 Ne jamais donner à boire ou à manger</div>
+<div class="urgence">MODE URGENCE : Refroidir 20 min → Couvrir → 112 si besoin</div>
+</div>
+
+<div class="section">
+<h2>ÉTOUFFEMENT ADULTE</h2>
+Tousse → laisser tousser<br>
+Sinon : 5 tapes dos → 5 compressions abdominales → Alterner<br>
+Après : rassurer, vérifier respiration
+<div class="attention">🚫 Ne jamais donner à boire ou à manger</div>
+<div class="urgence">MODE URGENCE : Tapes → Compressions → Vérifier → PLS si inconscient</div>
+</div>
+
+<div class="section">
+<h2>ÉTOUFFEMENT ENFANT & BÉBÉ</h2>
+Enfant : 5 tapes dos → 5 compressions abdominales → Alterner<br>
+Nourrisson : 5 tapes dos → 5 compressions thoraciques → Alterner
+<div class="attention">🚫 Ne jamais donner à boire ou à manger / 🚫 Ne jamais secouer</div>
+<div class="urgence">MODE URGENCE : Tapes → Compressions → Vérifier → PLS si inconscient</div>
+</div>
+
+</div> <!-- container -->
+
+<div id="map"></div>
+
+<script>
+// Carte centrée Belgique
+var map = L.map('map').setView([50.85,4.35], 8);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{ maxZoom:19 }).addTo(map);
+
+// Icône cœur vert DEA
+var heartIcon = L.divIcon({
+ html:'<div style="background:green;color:white;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:bold;">DEA</div>',
+ className:''
+});
+
+// Liste DEA
+var deaList = [];
+
+// Charger DEA réels Belgique via Overpass API
+var query = `[out:json][timeout:25];
+area["ISO3166-1"="BE"]->.searchArea;
+(
+  node["emergency"="defibrillator"](area.searchArea);
+  way["emergency"="defibrillator"](area.searchArea);
+  relation["emergency"="defibrillator"](area.searchArea);
+);
+out center;`;
+
+fetch("https://overpass-api.de/api/interpreter", { method:"POST", body:query })
+.then(r=>r.json())
+.then(data=>{
+ data.elements.forEach(el=>{
+   var lat = el.lat || el.center?.lat;
+   var lon = el.lon || el.center?.lon;
+   if(lat && lon){
+     deaList.push({lat:parseFloat(lat), lon:parseFloat(lon), name:"DEA"});
+     L.marker([lat,lon], {icon:heartIcon}).addTo(map).bindPopup("<strong>DEA</strong>");
+   }
+ });
+})
+.catch(err=>{ console.error(err); alert("Impossible de charger les DEA."); });
+
+// Afficher tous les DEA
+function showDEA(){
+  if(deaList.length===0) return;
+  var group = deaList.map(d=>L.marker([d.lat,d.lon]));
+  var featureGroup = L.featureGroup(group);
+  map.fitBounds(featureGroup.getBounds().pad(0.5));
+}
+
+// DEA le plus proche avec géolocalisation
+function findNearestDEA(){
+ if(!navigator.geolocation){ alert("Géolocalisation non supportée."); return; }
+ navigator.geolocation.getCurrentPosition(function(pos){
+   var userLat = parseFloat(pos.coords.latitude);
+   var userLon = parseFloat(pos.coords.longitude);
+
+   var userMarker = L.marker([userLat,userLon]).addTo(map)
+       .bindPopup("<strong>Vous êtes ici</strong>").openPopup();
+
+   let nearest = null;
+   let minDist = Infinity;
+   deaList.forEach(d=>{
+     let dist = map.distance([userLat,userLon],[parseFloat(d.lat),parseFloat(d.lon)]);
+     if(dist<minDist){ minDist=dist; nearest=d; }
+   });
+
+   if(nearest){
+     var deaMarker = L.marker([parseFloat(nearest.lat),parseFloat(nearest.lon)],{icon:heartIcon}).addTo(map);
+     deaMarker.bindPopup("<strong>DEA le plus proche</strong>").openPopup();
+     L.polyline([[userLat,userLon],[parseFloat(nearest.lat),parseFloat(nearest.lon)]],{color:'green'}).addTo(map);
+
+     var group = new L.featureGroup([userMarker,deaMarker]);
+     map.fitBounds(group.getBounds().pad(0.5));
+   }
+ }, function(err){ alert("Impossible de récupérer votre position : "+err.message); },
+ { enableHighAccuracy:true, timeout:10000, maximumAge:0 });
+}
+
+// Ajouter un DEA manquant
+function enableAddDEA(){
+ alert("Cliquez sur la carte pour ajouter un DEA !");
+ map.once('click', function(e){
+   var name = prompt("Nom du DEA :");
+   if(name){
+     var marker = L.marker([e.latlng.lat,e.latlng.lng],{icon:heartIcon}).addTo(map);
+     marker.bindPopup("<strong>DEA ajouté</strong><br>"+name).openPopup();
+     deaList.push({lat:e.latlng.lat, lon:e.latlng.lng, name:name});
+     alert("DEA ajouté sur la carte !");
+   } else { alert("Ajout annulé."); }
+ });
+}
+</script>
+
+</body>
+</html>
+
